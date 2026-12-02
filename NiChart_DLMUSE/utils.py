@@ -136,7 +136,8 @@ def make_img_list(in_data: str) -> pd.DataFrame:
     # Detect file info
     bnames = [os.path.basename(filename) for filename in nii_files]
     bnames_noext = [get_basename(filename, "", LIST_IMG_EXT) for filename in bnames]
-    mrids = remove_common_suffix(bnames_noext)
+    #mrids = remove_common_suffix(bnames_noext) # Better not to do this.
+    mrids = bnames_noext
 
     # Extend the dataframe with file info
     df_out = df_out.reindex(["MRID", "img_path", "img_base", "img_prefix"], axis=1)

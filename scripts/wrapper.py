@@ -47,8 +47,9 @@ def main():
             str(tmp_output_path),
         ] + extra_args
         command = " ".join(cmd)
-        os.system(command)
+        returncode = os.system(command)
         if returncode > 0:
+            print(f"DLMUSE exited with nonzero return code {returncode}.")
             sys.exit(1)
 
         # Copy output files
