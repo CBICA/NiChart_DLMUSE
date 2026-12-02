@@ -1,14 +1,21 @@
 import argparse
 import os
 import shutil
+import subprocess
 import tempfile
-import time
 import sys
 from pathlib import Path
 import pandas as pd
 
 
 # This wrapper script just adapts NiChart_DLMUSE to take two separate output args. Everything else is passed transparently
+
+# Files written to the top level of the app's output directory that belong in the
+# CSV output rather than alongside the segmentations. DLMUSE_QC.csv is produced
+# whenever QC is enabled, which it is by default as of NiChart_DLMUSE 1.1.0.
+# Matched by exact name, so the per-subject {MRID}_DLMUSE_Volumes.csv files are
+# deliberately not matched: they stay with the segmentations, as they always have.
+CSV_OUTPUTS = ("DLMUSE_Volumes.csv", "DLMUSE_QC.csv")
 
 
 def main():
@@ -46,20 +53,26 @@ def main():
             "-o",
             str(tmp_output_path),
         ] + extra_args
-        command = " ".join(cmd)
-        os.system(command)
-        if returncode > 0:
-            sys.exit(1)
+        print("Running:", " ".join(cmd), flush=True)
+        # subprocess.run, not os.system: no shell means no quoting surprises in
+        # passed-through arguments, and the return code is actually available.
+        returncode = subprocess.run(cmd).returncode
+        if returncode != 0:
+            # Fail without copying anything out. A partially populated output
+            # directory would otherwise look like a completed step to the API's
+            # output checks.
+            print(f"NiChart_DLMUSE exited {returncode}; no outputs copied.", file=sys.stderr)
+            sys.exit(returncode)
 
         # Copy output files
         for item in tmp_output_path.rglob("*"):
             if item.is_file():
-                if item.name == "DLMUSE_Volumes.csv":
+                if item.name in CSV_OUTPUTS:
                     shutil.copy2(item, csv_dir / item.name)
                 else:
                     dest_path = seg_dir / item.relative_to(tmp_output_path)
                     dest_path.parent.mkdir(parents=True, exist_ok=True)
-                    print(f"Destination path for non-DLMUSE_Volumes file: {dest_path}")
+                    print(f"Destination path for segmentation-side file: {dest_path}")
                     shutil.copy2(item, dest_path)
 
     # Post-process DLMUSE_Volumes.csv
